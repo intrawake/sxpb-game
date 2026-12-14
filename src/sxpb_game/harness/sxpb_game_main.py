@@ -264,7 +264,7 @@ def main(exit_func=None):
     )
     parser.add_argument(
         "--rendezqueue_api_url",
-        help="Rendezqueue service URL",
+        help="Endpoint for external players (recommended: wss://rendezqueue.com/plyswap)",
     )
     parser.add_argument("--key", help="Base game key (default: name of the game)")
     parser.add_argument(

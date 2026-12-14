@@ -9,9 +9,9 @@ license = {text = "0BSD"}
 dependencies = [
     "fastapi>=0.100.0",
     "uvicorn>=0.20.0",
-    "sxpb @ git+https://github.com/sxproto/sxpb-py@c13d27a8fdc582d5d4175aad43f8781c84f2d883",
-    "rendezqueue @ git+https://github.com/rendezqueue/rendezqueue-py.git@906c36f27db5c20522ca9e0346faa0297ff37b72",
-    "sxpb-llm @ git+https://github.com/intrawake/sxpb-llm.git@efaa8cb41ca1ed8a2a1615f98e6a70180f57f651",
+    "sxpb @ git+https://github.com/sxproto/sxpb-py@da6ea73e0c63e5c49bc5bdc6ec95f6e475832fa0",
+    "rendezqueue @ git+https://github.com/rendezqueue/rendezqueue-py.git@ea4a2fd1f215f12644903217a22fd82c7057cc8a",
+    "sxpb-llm @ git+https://github.com/intrawake/sxpb-llm.git@1e666a9b9b2d270e3f072235449b59ef6f3fd250",
 ]
 requires-python = ">=3.10"
 

@@ -32,7 +32,9 @@ def main():
         description="Generic Game Client (Blocking Oneshot)"
     )
     parser.add_argument(
-        "--rendezqueue_api_url", required=True, help="Full Rendezqueue endpoint URL"
+        "--rendezqueue_api_url",
+        required=True,
+        help="Rendezqueue endpoint (recommended: wss://rendezqueue.com/plyswap)",
     )
     parser.add_argument(
         "--key", required=True, help="Role-specific game key (e.g. lobby_X)"
@@ -143,8 +145,7 @@ def main():
         # Certify the peer consumed our last snapshot before dropping this process.
         # Terminal games also need this barrier to seal the last EMPTY receipt.
         continuation = client.finish(timeout=30)
-        # finish keeps polling while certifying the handoff. Render the final,
-        # quiescent callback state, not a pre-barrier prompt that may be stale.
+        # Render the final state: another update can arrive during finish().
         with state_lock:
             state = current_state
             assert state is not None

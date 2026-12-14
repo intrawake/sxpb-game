@@ -68,32 +68,35 @@ Useful artifact flags:
 
 ### Interactive Play with Clients
 
-To play a game interactively (e.g., Human vs Human), you must provide a `--rendezqueue_api_url`. A public instance is available at `https://rendezqueue.com/plyswap`.
+To play a game interactively (e.g., Human vs Human), you must provide a `--rendezqueue_api_url`.
+A public instance is available at `wss://rendezqueue.com/plyswap`.
+Games with only automated players don't need Rendezqueue.
 
 #### Example: Human vs Human Tic-Tac-Toe
 
 1. **Start the server:**
    ```bash
    pdm run server --game tictactoe \
-     --rendezqueue_api_url https://rendezqueue.com/plyswap \
+     --rendezqueue_api_url wss://rendezqueue.com/plyswap \
      --players "(()) () ()"
    ```
-   The server will print commands for both players to join, including a unique key.
+   The server prints a command for each player.
+   Use the keys it prints in place of the examples below.
 
-2. **Player p0 joins (in a new terminal):**
+2. **Play X’s first move** in a second terminal:
    ```bash
-   pdm run client --rendezqueue_api_url https://rendezqueue.com/plyswap --key tictactoe_xxxxxx_X
+   pdm run client --rendezqueue_api_url wss://rendezqueue.com/plyswap --key tictactoe_xxxxxx_X --move b2
+   ```
+   The command waits for O to play.
+
+3. **Reply as O** in a third terminal:
+   ```bash
+   pdm run client --rendezqueue_api_url wss://rendezqueue.com/plyswap --key tictactoe_xxxxxx_O --move a1
    ```
 
-3. **Player p1 joins (in a new terminal):**
-   ```bash
-   pdm run client --rendezqueue_api_url https://rendezqueue.com/plyswap --key tictactoe_xxxxxx_O
-   ```
-
-To make a move, use the `--move` flag:
-```bash
-pdm run client --rendezqueue_api_url https://rendezqueue.com/plyswap --key ... --move a1
-```
+When it’s your turn again, rerun your command with a new `--move` and append both `--self` and `--peer` from your latest `Continue with:` line.
+Keep the same URL and player key.
+Use each pair only once, even if the command is interrupted.
 
 ## License
 
