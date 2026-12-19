@@ -222,14 +222,12 @@ def write_elo(
     path: str | Path,
     data: Mapping[str, tuple[int, int]],
 ) -> None:
-    """Atomically write ELO data to a flat SxPB file."""
+    """Atomically write ratings in model name order for stable diffs."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
 
-    model_names = sorted(data, key=lambda name: (-data[name][0], name))
     lines = ["()"]
-    for model_name in model_names:
-        rating, count = data[model_name]
+    for model_name, (rating, count) in sorted(data.items()):
         lines.append(f"({model_name} (rating {rating}) (count {count}))")
     lines.append("")
     content = "\n".join(lines)

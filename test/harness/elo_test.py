@@ -140,7 +140,7 @@ def test_replay_matches_sequential_updates(tmp_path: Path):
     assert replay_elo(MATCHES) == read_elo(elo_path)
 
 
-def test_write_elo_orders_by_descending_rating(tmp_path: Path):
+def test_write_elo_orders_by_model_name(tmp_path: Path):
     elo_path = tmp_path / "elo.sxpb"
 
     write_elo(
@@ -149,9 +149,9 @@ def test_write_elo_orders_by_descending_rating(tmp_path: Path):
     )
 
     assert elo_path.read_text().splitlines()[1:] == [
+        "(alpha (rating 1490) (count 2))",
         "(beta (rating 1510) (count 3))",
         "(charlie (rating 1510) (count 1))",
-        "(alpha (rating 1490) (count 2))",
     ]
 
 
