@@ -33,7 +33,7 @@ def env():
 @pytest.fixture
 def rendezqueue_server():
     port = find_free_port()
-    url = f"http://127.0.0.1:{port}/"
+    url = f"ws://127.0.0.1:{port}/"
 
     cmd = [
         sys.executable,

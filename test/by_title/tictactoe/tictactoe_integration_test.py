@@ -31,7 +31,7 @@ def rendezqueue_server():
     with closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as sock:
         sock.bind(("", 0))
         port = sock.getsockname()[1]
-    url = f"http://127.0.0.1:{port}/"
+    url = f"ws://127.0.0.1:{port}/"
     process = subprocess.Popen(
         [
             sys.executable,
