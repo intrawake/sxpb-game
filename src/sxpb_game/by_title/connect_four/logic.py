@@ -25,6 +25,9 @@ class ConnectFourLogic(GameLogic):
     def is_valid_col(self, col_idx):
         return 0 <= col_idx < self.COLS and self.heights[col_idx] < self.ROWS
 
+    def get_move_choices(self, player_idx: int) -> list[str]:
+        return self.get_valid_moves()
+
     def get_valid_moves(self):
         return [
             f"{self.COL_LABELS[c]}{self.heights[c] + 1}"

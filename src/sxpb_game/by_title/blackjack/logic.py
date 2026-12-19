@@ -141,6 +141,16 @@ class BlackjackLogic(GameLogic):
         else:
             self.result = "PUSH"
 
+    def get_move_choices(self, player_idx: int) -> dict[str, str | None] | None:
+        if player_idx != 1:
+            return None
+        descriptions = {
+            "hit": "Draw another card.",
+            "stand": "Keep your current hand.",
+            "double": "Draw exactly one more card, then stand.",
+        }
+        return {move: descriptions[move] for move in self.get_valid_moves()}
+
     def get_valid_moves(self):
         if self.phase == "PLAYER_ACTION":
             moves = ["hit", "stand"]

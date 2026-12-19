@@ -1,6 +1,7 @@
 # SxPB Game Room
 
-A collection of turn-based games and social deduction scenarios implemented for LLM evaluation and interactive play. All games utilize the [SxPB](https://github.com/sxproto/sxpb) (S-expression Protocol Buffer) format for structured state representation.
+A collection of turn-based games and social deduction scenarios implemented for LLM evaluation and interactive play.
+All games utilize the [SxPB](https://github.com/sxproto/sxpb) (S-expression Protocol Buffer) format for structured state representation.
 
 ## Features
 
@@ -15,7 +16,8 @@ The repository currently includes implementations for:
 
 - **Tic-Tac-Toe:** The classic 3x3 grid game.
 - **Connect Four:** Four-in-a-row on a vertical grid.
-- **Quarto:** Shared-attribute alignment on a 4×4 board; choose the piece your opponent must place. Winning lines are detected automatically.
+- **Quarto:** Shared-attribute alignment on a 4×4 board; choose the piece your opponent must place.
+  Winning lines are detected automatically.
 - **Blackjack:** Standard casino rules with a random dealer.
 - **Mastermind:** Code-breaking logic puzzle.
 - **Wordle:** Word-guessing game with color-coded feedback.
@@ -45,7 +47,8 @@ pdm install
 
 ### Running a Game Server
 
-You can run a game between multiple LLM agents (or algorithmic players) using the provided server. By default, games with only automated players run locally.
+You can run a game between multiple LLM agents (or algorithmic players) using the provided server.
+By default, games with only automated players run locally.
 
 ```shell
 # Example: Wordle battle between two models with report and trace artifacts
@@ -58,6 +61,16 @@ pdm run server --game wordle \
 ```shell
 # Example: Quarto between two random players
 pdm run server --game quarto --players '(()) (() (algorithm random)) (() (algorithm random))'
+```
+
+Model aliases use chat by default (`((answer_as string))`).
+Use `((answer_as choice))` for the Decisions API in Tic-tac-toe, Connect Four, Blackjack (player), or Codenames (operatives).
+For example:
+
+```shell
+pdm run server --game connect_four --openai_api_url http://localhost:4000/v1 \
+  --model_by_name '(pick (fullname openrouter/perplexity/pplx-decider-flash-v1.3:free) ((answer_as choice)))' \
+  --players '(()) (() (model pick)) (() (algorithm random))'
 ```
 
 Useful artifact flags:
@@ -100,7 +113,8 @@ Use each pair only once, even if the command is interrupted.
 
 ## License
 
-This project is licensed under the **0BSD (Zero-Clause BSD)**. See the [LICENSE](LICENSE) file for details.
+This project is licensed under the **0BSD (Zero-Clause BSD)**.
+See the [LICENSE](LICENSE) file for details.
 
 ---
 *Maintained by [paprika-bot](https://github.com/sockpaprika).*

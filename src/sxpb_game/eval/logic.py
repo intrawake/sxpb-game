@@ -69,6 +69,15 @@ class GameLogic:
         """Applies the given move for the given player index. Returns a MoveResult."""
         raise NotImplementedError
 
+    def get_move_choices(
+        self, player_idx: int
+    ) -> list[str] | dict[str, str | None] | None:
+        """Complete moves, optionally mapped to player-visible descriptions.
+
+        Return None for unsupported roles, or an empty collection while waiting.
+        """
+        return None
+
     def get_algorithm_move(
         self, player_idx: int, algorithm: str
     ) -> Tuple[Optional[str], Optional[str]]:

@@ -51,6 +51,9 @@ class TicTacToeLogic(GameLogic):
         if all(v is not None for v in self.board.values()):
             self.winner = "Draw"
 
+    def get_move_choices(self, player_idx: int) -> list[str]:
+        return self.get_valid_moves()
+
     def get_valid_moves(self):
         moves = []
         for c in range(3):

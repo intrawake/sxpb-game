@@ -59,6 +59,11 @@ class CodenamesLogic(GameLogic):
             return None
         return self.current_player_idx
 
+    def get_move_choices(self, player_idx: int) -> list[str] | None:
+        if player_idx not in (3, 4):
+            return None
+        return [w for w in self.words if w not in self.revealed] + ["."]
+
     def get_prompt(self, player_idx: int) -> str:
         if player_idx in [1, 2]:
             return "Give a clue formatted as 'WORD NUMBER' (e.g. 'OCEAN 2')."
@@ -105,9 +110,9 @@ class CodenamesLogic(GameLogic):
             other_team = "blue" if team == "red" else "red"
             next_spymaster_idx = 2 if player_idx == 3 else 1
 
-            # If the LLM hallucinated extra text (like guessing "CHINA 2" instead of "CHINA"),
-            # we just take the first word as their guess to make parsing more robust.
-            move = move.split()[0] if move else ""
+            # Prefer exact board labels like ICE CREAM before tolerating "CHINA 2".
+            if move and move not in self.words:
+                move = move.split()[0]
 
             if move == ".":
                 self.history.append(sxpb.dumps({f"p{player_idx}": move}))

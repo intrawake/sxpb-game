@@ -23,6 +23,8 @@ sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 from rendezqueue.client import RendezqueueClient
 from sxpb_game.eval.logic import GameLogic, OUTCOME_TO_SCORE
 from sxpb_llm import (
+    ChoiceAPIError,
+    call_choice_api,
     load_model_definitions,
     resolve_model,
     parse_sxpb_answer,
@@ -31,6 +33,7 @@ import sxpb
 from sxpb_game.eval.utils import (
     call_api,
     generate_client_prompt,
+    generate_player_context,
     generate_prompt,
     get_player_by_identifier_sxpb,
 )
@@ -436,6 +439,7 @@ def main(exit_func=None):
         api_kwargs = dict(mc.extra)
         # Strip game-level metadata that must not reach the API.
         api_kwargs.pop("rating_alias", None)
+        api_kwargs.pop("answer_as", None)
         if "temperature" in api_kwargs:
             api_kwargs["temperature"] = float(api_kwargs["temperature"])
         if mc.token_gen_limit is not None:
@@ -686,7 +690,11 @@ def main(exit_func=None):
                         sys.stdout.write(
                             f"--- Prompt for Player {idx} ({players[idx]}) ---\n"
                         )
-                        prompt = generate_prompt(game, idx, player_configs)
+                        if idx in choice_players:
+                            prompt = generate_player_context(game, idx, player_configs)
+                            prompt += f"\n{args.game}: {game.get_prompt(idx)}\nChoices: {game.get_move_choices(idx)}"
+                        else:
+                            prompt = generate_prompt(game, idx, player_configs)
                         sys.stdout.write(prompt + "\n")
                         sys.stdout.write("---------------------------\n")
                     sys.stdout.flush()
@@ -824,12 +832,27 @@ def main(exit_func=None):
         shuffled_indices = shuffle_outcome_player_configs(game, player_configs)
         print(f"Shuffled outcome-bearing players at indices {shuffled_indices}")
 
+    choice_players = {}
     external_players = []
-    for p, conf in zip(players, player_configs):
-        if not isinstance(conf, dict) or (
-            "model" not in conf and "algorithm" not in conf
-        ):
-            external_players.append(p)
+    for idx, (player, conf) in enumerate(zip(players, player_configs)):
+        if not isinstance(conf, dict) or "model" not in conf:
+            if not isinstance(conf, dict) or "algorithm" not in conf:
+                external_players.append(player)
+            continue
+        definition = definitions.get(conf["model"])
+        if definition is None or "answer_as" not in definition.extra:
+            continue
+        answer_as = definition.extra["answer_as"]
+        if answer_as == {"string": {}}:
+            continue
+        if answer_as not in ({"choice": {}}, {"choice": {"systemone": True}}):
+            parser.error(
+                f"{player}: expected ((answer_as string)), ((answer_as choice)), "
+                "or ((answer_as choice) (systemone +true))"
+            )
+        if game.get_move_choices(idx) is None:
+            parser.error(f"{args.game}: {player} does not support ((answer_as choice))")
+        choice_players[idx] = answer_as["choice"]
 
     if external_players and not args.rendezqueue_api_url:
         print(
@@ -1014,8 +1037,14 @@ def main(exit_func=None):
         elif "algorithm" in conf:
             process_algorithm_turn(idx, curr_player_id, str(conf["algorithm"]))
 
-    def process_algorithm_turn(idx, curr_player_id, algorithm):
+    def advance_automated_turn():
         nonlocal turns_taken
+        turns_taken += 1
+        for p in players:
+            send_state_to_player(p)
+        process_automated_turn()
+
+    def process_algorithm_turn(idx, curr_player_id, algorithm):
         with game_lock:
             move, error = game.get_algorithm_move(idx, algorithm)
             if error:
@@ -1029,10 +1058,7 @@ def main(exit_func=None):
                     f"Algorithm Move accepted from {curr_player_id}: {move}\n"
                 )
                 sys.stdout.flush()
-                turns_taken += 1
-                for p in players:
-                    send_state_to_player(p)
-                process_automated_turn()
+                advance_automated_turn()
             else:
                 if not move:
                     attempt_move(idx, None)
@@ -1045,28 +1071,50 @@ def main(exit_func=None):
     def process_llm_turn(idx, curr_player_id, conf):
         model, reasoning_effort, req_timeout, api_kwargs = get_model_config(conf)
 
-        if (
-            model
-            not in [
-                "non-existent-model",
-                "empty-response-model",
-                "invalid-response-model",
-                "reject-empty-assistant-model",
-            ]
-            and not args.openai_api_url
-        ):
-            sys.stdout.write(
-                f"Error: Player {curr_player_id} is an LLM, but --openai_api_url was not provided.\n"
-            )
-            sys.stdout.flush()
-            write_logs_and_exit(1)
-
         def llm_worker():
-            nonlocal turns_taken
             with game_lock:
-                prompt = generate_prompt(game, idx, player_configs)
-                valid_moves = getattr(game, "get_valid_moves", lambda: [])()
-                valid_str = ", ".join(valid_moves) if valid_moves else "Any valid move"
+                if exit_requested.is_set() or game.get_current_player() != idx:
+                    return
+                choices = None
+                if idx in choice_players:
+                    choices = game.get_move_choices(idx)
+                    if not choices:
+                        print(f"No move choices for {curr_player_id}.", flush=True)
+                        write_logs_and_exit(1)
+                        return
+                    if len(choices) == 1:
+                        move = next(iter(choices))
+                        valid, reason = attempt_move(idx, move, model=model)
+                        if not valid:
+                            print(f"Invalid forced move {move}: {reason}", flush=True)
+                            write_logs_and_exit(1)
+                            return
+                        print(f"Forced move for {curr_player_id}: {move}", flush=True)
+                        advance_automated_turn()
+                        return
+
+                if not args.openai_api_url and model not in (
+                    "non-existent-model",
+                    "empty-response-model",
+                    "invalid-response-model",
+                    "reject-empty-assistant-model",
+                ):
+                    print(
+                        f"Error: Player {curr_player_id} is an LLM, but --openai_api_url was not provided.",
+                        flush=True,
+                    )
+                    write_logs_and_exit(1)
+                    return
+
+                if choices is not None:
+                    prompt = generate_player_context(game, idx, player_configs)
+                    question = f"{args.game}: {game.get_prompt(idx)}"
+                else:
+                    prompt = generate_prompt(game, idx, player_configs)
+                    valid_moves = getattr(game, "get_valid_moves", lambda: [])()
+                    valid_str = (
+                        ", ".join(valid_moves) if valid_moves else "Any valid move"
+                    )
 
             sys.stdout.write(f"LLM thinking for player {curr_player_id}...\n")
             sys.stdout.flush()
@@ -1081,7 +1129,21 @@ def main(exit_func=None):
 
                 try:
                     transport_failed = False
-                    if model == "non-existent-model":
+                    if choices is not None:
+                        result = call_choice_api(
+                            model,
+                            prompt,
+                            question,
+                            choices,
+                            name="move",
+                            api_url=args.openai_api_url,
+                            timeout=req_timeout,
+                            api_key=api_kwargs.get("api_key"),
+                            **choice_players[idx],
+                        )
+                        content = result.choice
+                        api_req, api_res = result.request, result.response
+                    elif model == "non-existent-model":
                         content, api_req, api_res = None, None, None
                     elif model == "empty-response-model":
                         content, api_req, api_res = (
@@ -1122,6 +1184,11 @@ def main(exit_func=None):
                             **api_kwargs,
                         )
                         transport_failed = content is None
+                except ChoiceAPIError as exc:
+                    print(f"Choice failed for {curr_player_id}: {exc}", file=sys.stderr)
+                    content = None
+                    api_req, api_res = exc.request, exc.response
+                    transport_failed = exc.response is None
                 except AbortRequestException:
                     content, api_req, api_res = None, None, None
                     sys.stdout.write(
@@ -1142,11 +1209,14 @@ def main(exit_func=None):
                         api_req=api_req,
                         api_res=api_res,
                     )
-                    sys.stdout.write(
-                        f"LLM provided empty response for player {curr_player_id}.\n"
-                    )
-                    sys.stdout.flush()
-                    if transport_failed:
+                    if choices is None:
+                        print(
+                            f"LLM provided empty response for player {curr_player_id}.",
+                            flush=True,
+                        )
+                    if transport_failed and (
+                        choices is None or attempt + 1 < args.retry_limit
+                    ):
                         # Real transport failure (429/5xx/timeout), not model
                         # misbehavior: back off before spending the next
                         # attempt so brief outages ride out instead of
@@ -1162,7 +1232,7 @@ def main(exit_func=None):
                     attempt += 1
                     continue
 
-                move = parse_sxpb_answer(content)
+                move = content if choices is not None else parse_sxpb_answer(content)
 
                 with game_lock:
                     if game.get_current_player() != idx:
@@ -1181,11 +1251,7 @@ def main(exit_func=None):
                             f"LLM Move accepted from {curr_player_id}: {move}\n"
                         )
                         sys.stdout.flush()
-                        nonlocal turns_taken
-                        turns_taken += 1
-                        for p in players:
-                            send_state_to_player(p)
-                        process_automated_turn()
+                        advance_automated_turn()
                         return
                     else:
                         sys.stdout.write(
@@ -1193,6 +1259,9 @@ def main(exit_func=None):
                         )
                         sys.stdout.write(f"RAW CONTENT:\n{content}\n")
                         sys.stdout.flush()
+                        if choices is not None:
+                            attempt += 1
+                            continue
                         if (
                             len(messages) >= 3
                             and messages[-2].get("role") == "assistant"
@@ -1512,14 +1581,18 @@ The game has concluded.{winner_str}{player_info_section}{rules_section}
                                 "content": content,
                                 "prompt": prompt,
                                 "raw_response": content,
-                                "api_req": api_req,
+                                "api_request": api_req,
                                 "api_res": api_res,
                                 "model": model,
                             }
                         )
 
             for i, conf in enumerate(player_configs):
-                if isinstance(conf, dict) and "model" in conf:
+                if (
+                    isinstance(conf, dict)
+                    and "model" in conf
+                    and i not in choice_players
+                ):
                     regret_worker(i, players[i], conf)
 
         if args.postgame_on:
@@ -1586,8 +1659,8 @@ The game has concluded.{winner_str}{player_info_section}{rules_section}
                         "response": entry.get("raw_response"),
                         "model": entry.get("model"),
                     }
-                    if entry.get("api_req"):
-                        rec["api_request"] = entry.get("api_req")
+                    if entry.get("api_request"):
+                        rec["api_request"] = entry.get("api_request")
                     if entry.get("api_res"):
                         rec["api_response"] = entry.get("api_res")
                     f.write(json.dumps(rec) + "\n")

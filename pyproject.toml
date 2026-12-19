@@ -11,7 +11,7 @@ dependencies = [
     "uvicorn>=0.20.0",
     "sxpb @ git+https://github.com/sxproto/sxpb-py@da6ea73e0c63e5c49bc5bdc6ec95f6e475832fa0",
     "rendezqueue @ git+https://github.com/rendezqueue/rendezqueue-py.git@ea4a2fd1f215f12644903217a22fd82c7057cc8a",
-    "sxpb-llm @ git+https://github.com/intrawake/sxpb-llm.git@1e666a9b9b2d270e3f072235449b59ef6f3fd250",
+    "sxpb-llm @ git+https://github.com/intrawake/sxpb-llm.git@b3507d10175d8808dfd6ff5b9f94d625352465f3",
 ]
 requires-python = ">=3.10"
 
